@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FUTURISTIC PONG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #000000;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Starfield background */
+        .starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s ease-in-out infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.5); }
+        }
+
+        /* Grid overlay */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(50px); }
+        }
+
+        .container {
+            text-align: center;
+            z-index: 1;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: clamp(1.5rem, 5vw, 3rem);
+            color: #00ffff;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            margin-bottom: 1rem;
+            text-shadow:
+                0 0 10px #00ffff,
+                0 0 20px #00ffff,
+                0 0 40px #00ffff;
+            animation: titleGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { 
+                text-shadow:
+                    0 0 10px #00ffff,
+                    0 0 20px #00ffff,
+                    0 0 40px #00ffff;
+            }
+            50% { 
+                text-shadow:
+                    0 0 20px #00ffff,
+                    0 0 40px #00ffff,
+                    0 0 60px #00ffff,
+                    0 0 80px #00ffff80;
+            }
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto 1rem;
+            padding: 0 1rem;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .score {
+            font-size: clamp(2rem, 8vw, 4rem);
+            font-weight: 900;
+            text-shadow: 0 0 20px currentColor;
+            transition: transform 0.3s ease;
+        }
+
+        .score.player1 {
+            color: #00ffff;
+        }
+
+        .score.player2 {
+            color: #ff00ff;
+        }
+
+        .score.updated {
+            animation: scorePop 0.5s ease-out;
+        }
+
+        @keyframes scorePop {
+            0% { transform: scale(1.5); }
+            100% { transform: scale(1); }
+        }
+
+        .mode-display {
+            font-size: 1rem;
+            color: #ffffff80;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+        }
+
+        canvas {
+            border: 2px solid rgba(0, 255, 255, 0.3);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            box-shadow:
+                0 0 30px rgba(0, 255, 255, 0.2),
+                inset 0 0 50px rgba(0, 255, 255, 0.1);
+            max-width: 100%;
+            height: auto;
+        }
+
+        .controls {
+            margin-top: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.7rem 1.5rem;
+            background: transparent;
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            background: #00ffff;
+            color: #000;
+            box-shadow: 0 0 20px #00ffff80;
+            transform: translateY(-2px);
+        }
+
+        .btn.secondary {
+            border-color: #ff00ff;
+            color: #ff00ff;
+        }
+
+        .btn.secondary:hover {
+            background: #ff00ff;
+            color: #000;
+            box-shadow: 0 0 20px #ff00ff80;
+        }
+
+        .instructions {
+            margin-top: 1.5rem;
+            color: #ffffff60;
+            font-size: 0.85rem;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        .instructions strong {
+            color: #00ffff;
+        }
+
+        /* Winner modal */
+        .winner-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .winner-modal.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .winner-content {
+            text-align: center;
+            animation: modalPop 0.5s ease-out;
+        }
+
+        @keyframes modalPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .winner-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2rem, 8vw, 4rem);
+            font-weight: 900;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+        }
+
+        .winner-title.player1 {
+            color: #00ffff;
+            text-shadow: 0 0 30px #00ffff;
+        }
+
+        .winner-title.player2 {
+            color: #ff00ff;
+            text-shadow: 0 0 30px #ff00ff;
+        }
+
+        .winner-subtitle {
+            font-size: 1.2rem;
+            color: #ffffff80;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="starfield" id="starfield"></div>
+    <div class="grid-overlay"></div>
+
+    <div class="container">
+        <h1>Futuristic Pong</h1>
+        
+        <div class="scoreboard">
+            <div class="score player1" id="score1">0</div>
+            <div class="mode-display" id="modeDisplay">VS AI</div>
+            <div class="score player2" id="score2">0</div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+        <div class="controls">
+            <button class="btn" id="restartBtn">Restart</button>
+            <button class="btn secondary" id="modeBtn">2 Player Mode</button>
+        </div>
+
+        <div class="instructions">
+            <strong>Player 1:</strong> W / S keys or mouse movement<br>
+            <strong>Player 2:</strong> ↑ / ↓ arrow keys<br>
+            <strong>Controls:</strong> Click to pause • R to restart
+        </div>
+    </div>
+
+    <div class="winner-modal" id="winnerModal">
+        <div class="winner-content">
+            <div class="winner-title" id="winnerTitle">PLAYER 1 WINS!</div>
+            <div class="winner-subtitle">Click anywhere to play again</div>
+        </div>
+    </div>
+
+    <script>
+        // Create starfield
+        const starfield = document.getElementById('starfield');
+        for (let i = 0; i < 150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDelay = Math.random() * 3 + 's';
+            star.style.width = Math.random() * 2 + 1 + 'px';
+            star.style.height = star.style.width;
+            starfield.appendChild(star);
+        }
+
+        // Game setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const score1El = document.getElementById('score1');
+        const score2El = document.getElementById('score2');
+        const restartBtn = document.getElementById('restartBtn');
+        const modeBtn = document.getElementById('modeBtn');
+        const modeDisplay = document.getElementById('modeDisplay');
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerTitle = document.getElementById('winnerTitle');
+
+        // Game state
+        let gameRunning = true;
+        let isTwoPlayer = false;
+        const winScore = 7;
+        let particles = [];
+
+        // Paddle class
+        class Paddle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.width = 12;
+                this.height = 80;
+                this.color = color;
+                this.speed = 8;
+                this.dy = 0;
+                this.trail = [];
+            }
+
+            draw() {
+                // Draw trail
+                this.trail.forEach((pos, i) => {
+                    const alpha = (i / this.trail.length) * 0.3;
+                    ctx.fillStyle = this.color + Math.floor(alpha * 255).toString(16).padStart(2, '0');
+                    ctx.fillRect(
+                        pos.x - (i * 2),
+                        pos.y,
+                        this.width,
+                        this.height
+                    );
+                });
+
+                // Draw glow
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 20;
+
+                // Draw paddle
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Draw inner glow
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x + 2, this.y + 2, this.width - 4, this.height - 4);
+
+                ctx.shadowBlur = 0;
+            }
+
+            update() {
+                // Update trail
+                this.trail.unshift({ x: this.x, y: this.y });
+                if (this.trail.length > 5) this.trail.pop();
+
+                this.y += this.dy;
+                this.y = Math.max(0, Math.min(canvas.height - this.height, this.y));
+            }
+        }
+
+        // Ball class
+        class Ball {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                this.radius = 8;
+                this.speed = 6;
+                this.dx = (Math.random() > 0.5 ? 1 : -1) * this.speed;
+                this.dy = (Math.random() - 0.5) * this.speed;
+                this.trail = [];
+            }
+
+            draw() {
+                // Draw trail
+                this.trail.forEach((pos, i) => {
+                    const alpha = (i / this.trail.length) * 0.5;
+                    const size = this.radius * (1 - i / this.trail.length);
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.fill();
+                });
+
+                // Draw glow
+                ctx.shadowColor = '#ffffff';
+                ctx.shadowBlur = 30;
+
+                // Draw ball
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+            }
+
+            update() {
+                // Update trail
+                this.trail.unshift({ x: this.x, y: this.y });
+                if (this.trail.length > 10) this.trail.pop();
+
+                this.x += this.dx;
+                this.y += this.dy;
+
+                // Top/bottom collision
+                if (this.y - this.radius < 0 || this.y + this.radius > canvas.height) {
+                    this.dy = -this.dy;
+                    createParticles(this.x, this.y, '#ffffff', 5);
+                }
+
+                // Paddle collision
+                if (this.x - this.radius < paddle1.x + paddle1.width && 
+                    this.y > paddle1.y && this.y < paddle1.y + paddle1.height) {
+                    this.dx = Math.abs(this.dx) + 0.3;
+                    this.dy = (this.y - (paddle1.y + paddle1.height / 2)) * 0.15;
+                    createParticles(this.x, this.y, '#00ffff', 15);
+                }
+
+                if (this.x + this.radius > paddle2.x && 
+                    this.y > paddle2.y && this.y < paddle2.y + paddle2.height) {
+                    this.dx = -Math.abs(this.dx) - 0.3;
+                    this.dy = (this.y - (paddle2.y + paddle2.height / 2)) * 0.15;
+                    createParticles(this.x, this.y, '#ff00ff', 15);
+                }
+
+                // Scoring
+                if (this.x < 0) {
+                    score2++;
+                    score2El.classList.add('updated');
+                    setTimeout(() => score2El.classList.remove('updated'), 500);
+                    this.reset();
+                    checkWinner();
+                }
+
+                if (this.x > canvas.width) {
+                    score1++;
+                    score1El.classList.add('updated');
+                    setTimeout(() => score1El.classList.remove('updated'), 500);
+                    this.reset();
+                    checkWinner();
+                }
+            }
+        }
+
+        // Particle system
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 4 + 2;
+                this.speedX = (Math.random() - 0.5) * 8;
+                this.speedY = (Math.random() - 0.5) * 8;
+                this.life = 1;
+                this.decay = Math.random() * 0.02 + 0.02;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color + Math.floor(this.life * 255).toString(16).padStart(2, '0');
+                ctx.fill();
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.life -= this.decay;
+                this.size *= 0.97;
+            }
+        }
+
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // Game objects
+        let paddle1, paddle2, ball;
+        let score1 = 0, score2 = 0;
+
+        function init() {
+            paddle1 = new Paddle(20, canvas.height / 2 - 40, '#00ffff');
+            paddle2 = new Paddle(canvas.width - 32, canvas.height / 2 - 40, '#ff00ff');
+            ball = new Ball();
+            score1 = 0;
+            score2 = 0;
+            updateScores();
+        }
+
+        function updateScores() {
+            score1El.textContent = score1;
+            score2El.textContent = score2;
+        }
+
+        function checkWinner() {
+            if (score1 >= winScore) {
+                winnerTitle.textContent = 'PLAYER 1 WINS!';
+                winnerTitle.className = 'winner-title player1';
+                winnerModal.classList.add('show');
+                gameRunning = false;
+            } else if (score2 >= winScore) {
+                winnerTitle.textContent = isTwoPlayer ? 'PLAYER 2 WINS!' : 'AI WINS!';
+                winnerTitle.className = 'winner-title player2';
+                winnerModal.classList.add('show');
+                gameRunning = false;
+            }
+        }
+
+        // AI movement
+        function updateAI() {
+            const targetY = ball.y - paddle2.height / 2;
+            const diff = targetY - paddle2.y;
+            paddle2.y += diff * 0.08;
+            paddle2.y = Math.max(0, Math.min(canvas.height - paddle2.height, paddle2.y));
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (gameRunning) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Update
+                paddle1.update();
+                paddle2.update();
+                ball.update();
+
+                if (!isTwoPlayer) {
+                    updateAI();
+                }
+
+                // Update particles
+                particles = particles.filter(p => p.life > 0);
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+
+                // Draw center line
+                ctx.strokeStyle = 'rgba(0, 255, 255, 0.2)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([10, 10]);
+                ctx.beginPath();
+                ctx.moveTo(canvas.width / 2, 0);
+                ctx.lineTo(canvas.width / 2, canvas.height);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Draw game objects
+                paddle1.draw();
+                paddle2.draw();
+                ball.draw();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'w' || e.key === 'W') paddle1.dy = -paddle1.speed;
+            if (e.key === 's' || e.key === 'S') paddle1.dy = paddle1.speed;
+            
+            if (isTwoPlayer) {
+                if (e.key === 'ArrowUp') paddle2.dy = -paddle2.speed;
+                if (e.key === 'ArrowDown') paddle2.dy = paddle2.speed;
+            }
+
+            if (e.key === 'r' || e.key === 'R') restartGame();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if ((e.key === 'w' || e.key === 'W') && paddle1.dy < 0) paddle1.dy = 0;
+            if ((e.key === 's' || e.key === 'S') && paddle1.dy > 0) paddle1.dy = 0;
+
+            if (isTwoPlayer) {
+                if (e.key === 'ArrowUp' && paddle2.dy < 0) paddle2.dy = 0;
+                if (e.key === 'ArrowDown' && paddle2.dy > 0) paddle2.dy = 0;
+            }
+        });
+
+        // Mouse control for player 1
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            paddle1.y = y - paddle1.height / 2;
+            paddle1.y = Math.max(0, Math.min(canvas.height - paddle1.height, paddle1.y));
+        });
+
+        canvas.addEventListener('click', () => {
+            gameRunning = !gameRunning;
+        });
+
+        restartBtn.addEventListener('click', restartGame);
+        modeBtn.addEventListener('click', toggleMode);
+        winnerModal.addEventListener('click', restartGame);
+
+        function restartGame() {
+            winnerModal.classList.remove('show');
+            init();
+            gameRunning = true;
+        }
+
+        function toggleMode() {
+            isTwoPlayer = !isTwoPlayer;
+            modeBtn.textContent = isTwoPlayer ? 'AI Mode' : '2 Player Mode';
+            modeDisplay.textContent = isTwoPlayer ? '2 PLAYER' : 'VS AI';
+            restartGame();
+        }
+
+        // Start game
+        init();
+        gameLoop();
+    </script>
+</body>
+</html>
